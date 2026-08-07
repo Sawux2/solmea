@@ -1,0 +1,548 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id                String        @id @default(cuid())
+  name              String?
+  email             String        @unique
+  emailVerified     DateTime?
+  image             String?
+  password          String?
+  role              UserRole      @default(CLIENTE)
+  phone             String?
+  isActive          Boolean       @default(true)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  accounts          Account[]
+  appointmentsOwned Appointment[] @relation("AppointmentResponsible")
+  customers         Customer[]    @relation("CustomerCreatedBy")
+  documentsUploaded Document[]
+  postsAuthored     Post[]
+  projectsAssigned  Project[]     @relation("ProjectResponsible")
+  quotesHandled     Quote[]       @relation("QuoteHandledBy")
+  sessions          Session[]
+  transactions      Transaction[]
+
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+model Customer {
+  id                  String         @id @default(cuid())
+  name                String
+  email               String?
+  phone               String?
+  whatsapp            String?
+  cpfCnpj             String?        @unique
+  type                CustomerType   @default(PJ)
+  companyName         String?
+  status              CustomerStatus @default(PROSPECTO)
+  notes               String?
+  addressStreet       String?
+  addressNumber       String?
+  addressComplement   String?
+  addressNeighborhood String?
+  addressCity         String?
+  addressState        String?
+  addressZip          String?
+  source              String?
+  createdById         String?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+  appointments        Appointment[]
+  createdBy           User?          @relation("CustomerCreatedBy", fields: [createdById], references: [id])
+  documents           Document[]
+  orders              Order[]
+  projects            Project[]
+  quotes              Quote[]
+
+  @@map("customers")
+}
+
+model Category {
+  id       String     @id @default(cuid())
+  name     String
+  slug     String     @unique
+  type     String
+  parentId String?
+  order    Int        @default(0)
+  parent   Category?  @relation("CategoryChildren", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryChildren")
+  posts    Post[]
+  products Product[]
+  services Service[]
+  
+
+  @@map("categories")
+}
+
+model Product {
+  id              String      @id @default(cuid())
+  name            String
+  slug            String      @unique
+  description     String?
+  shortDesc       String?
+  price           Float
+  comparePrice    Float?
+  costPrice       Float?
+  stockQty        Int         @default(0)
+  sku             String?     @unique
+  barcode         String?
+  weight          Float?
+  categoryId      String?
+  isActive        Boolean     @default(true)
+  isFeatured      Boolean     @default(false)
+  metaTitle       String?
+  metaDescription String?
+  images          String[]
+  specs           Json?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  orderItems      OrderItem[]
+  category        Category?   @relation(fields: [categoryId], references: [id])
+  blogPosts BlogPostProduct[]
+
+  @@map("products")
+}
+
+model Service {
+  id              String      @id @default(cuid())
+  name            String
+  slug            String      @unique
+  description     String?
+  shortDesc       String?
+  basePrice       Float?
+  icon            String?
+  imageUrl        String?
+  isActive        Boolean     @default(true)
+  isFeatured      Boolean     @default(false)
+  order           Int         @default(0)
+  categoryId      String?
+  metaTitle       String?
+  metaDescription String?
+  orderItems      OrderItem[]
+  quoteItems      QuoteItem[]
+  category        Category?   @relation(fields: [categoryId], references: [id])
+
+  @@map("services")
+}
+
+model Order {
+  id              String         @id @default(cuid())
+  orderNumber     String         @unique
+  customerId      String
+  status          OrderStatus    @default(PENDENTE)
+  paymentStatus   PaymentStatus  @default(AGUARDANDO)
+  paymentMethod   PaymentMethod?
+  paymentId       String?
+  subtotal        Float
+  discount        Float          @default(0)
+  shipping        Float          @default(0)
+  total           Float
+  shippingAddress Json?
+  notes           String?
+  internalNotes   String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  items           OrderItem[]
+  customer        Customer       @relation(fields: [customerId], references: [id])
+  transactions    Transaction[]
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id         String   @id @default(cuid())
+  orderId    String
+  productId  String?
+  serviceId  String?
+  name       String
+  quantity   Int
+  unitPrice  Float
+  totalPrice Float
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product    Product? @relation(fields: [productId], references: [id])
+  service    Service? @relation(fields: [serviceId], references: [id])
+
+  @@map("order_items")
+}
+
+model Quote {
+  id             String      @id @default(cuid())
+  quoteNumber    String      @unique
+  customerId     String
+  status         QuoteStatus @default(NOVO)
+  description    String?
+  estimatedValue Float?
+  finalValue     Float?
+  validUntil     DateTime?
+  proposalUrl    String?
+  notes          String?
+  internalNotes  String?
+  handledById    String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  projects       Project[]
+  items          QuoteItem[]
+  customer       Customer    @relation(fields: [customerId], references: [id])
+  handledBy      User?       @relation("QuoteHandledBy", fields: [handledById], references: [id])
+
+  @@map("quotes")
+}
+
+model QuoteItem {
+  id        String   @id @default(cuid())
+  quoteId   String
+  serviceId String?
+  name      String
+  quantity  Int      @default(1)
+  unitPrice Float?
+  notes     String?
+  quote     Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  service   Service? @relation(fields: [serviceId], references: [id])
+
+  @@map("quote_items")
+}
+
+model Project {
+  id             String        @id @default(cuid())
+  projectNumber  String        @unique
+  name           String
+  customerId     String
+  quoteId        String?
+  type           ProjectType
+  status         ProjectStatus @default(BACKLOG)
+  responsibleId  String?
+  startDate      DateTime?
+  endDate        DateTime?
+  deadline       DateTime?
+  description    String?
+  internalNotes  String?
+  serviceAddress String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  appointments   Appointment[]
+  documents      Document[]
+  customer       Customer      @relation(fields: [customerId], references: [id])
+  quote          Quote?        @relation(fields: [quoteId], references: [id])
+  responsible    User?         @relation("ProjectResponsible", fields: [responsibleId], references: [id])
+
+  @@map("projects")
+}
+
+model Document {
+  id             String       @id @default(cuid())
+  projectId      String?
+  customerId     String
+  type           DocumentType
+  name           String
+  fileUrl        String?
+  expirationDate DateTime?
+  issueDate      DateTime?
+  alertLastSentAt  DateTime?
+  protocol       String?
+  uploadedById   String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  customer       Customer     @relation(fields: [customerId], references: [id])
+  project        Project?     @relation(fields: [projectId], references: [id])
+  uploadedBy     User?        @relation(fields: [uploadedById], references: [id])
+
+  @@map("documents")
+}
+
+model Appointment {
+  id              String            @id @default(cuid())
+  customerId      String
+  projectId       String?
+  type            AppointmentType
+  status          AppointmentStatus @default(AGENDADO)
+  responsibleId   String?
+  scheduledAt     DateTime
+  durationMinutes Int               @default(60)
+  address         String?
+  notes           String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  customer        Customer          @relation(fields: [customerId], references: [id])
+  project         Project?          @relation(fields: [projectId], references: [id])
+  responsible     User?             @relation("AppointmentResponsible", fields: [responsibleId], references: [id])
+
+  @@map("appointments")
+}
+
+model Transaction {
+  id            String          @id @default(cuid())
+  orderId       String?
+  type          TransactionType
+  amount        Float
+  description   String
+  paymentMethod PaymentMethod?
+  date          DateTime
+  category      String?
+  createdById   String?
+  createdAt     DateTime        @default(now())
+  createdBy     User?           @relation(fields: [createdById], references: [id])
+  order         Order?          @relation(fields: [orderId], references: [id])
+
+  @@map("transactions")
+}
+
+model Post {
+  id              String    @id @default(cuid())
+  title           String
+  slug            String    @unique
+  content         String
+  excerpt         String?
+  imageUrl        String?
+  authorId        String?
+  categoryId      String?
+  isPublished     Boolean   @default(false)
+  publishedAt     DateTime?
+  metaTitle       String?
+  metaDescription String?
+  tags            String[]
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  author          User?     @relation(fields: [authorId], references: [id])
+  category        Category? @relation(fields: [categoryId], references: [id])
+
+  @@map("posts")
+}
+
+model SiteConfig {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  type      String   @default("string")
+  updatedAt DateTime @updatedAt
+
+  @@map("site_config")
+}
+
+model ExpirationAlert {
+  id                   String   @id @default(cuid())
+  documentId           String
+  sentAt               DateTime
+  daysBeforeExpiration Int
+
+  @@map("expiration_alerts")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  VENDEDOR
+  TECNICO
+  FINANCEIRO
+  CLIENTE
+}
+
+enum CustomerType {
+  PF
+  PJ
+}
+
+enum CustomerStatus {
+  ATIVO
+  INATIVO
+  PROSPECTO
+  BLOQUEADO
+}
+
+enum OrderStatus {
+  PENDENTE
+  CONFIRMADO
+  EM_SEPARACAO
+  ENVIADO
+  ENTREGUE
+  CANCELADO
+  REEMBOLSADO
+}
+
+enum PaymentStatus {
+  AGUARDANDO
+  PAGO
+  FALHOU
+  REEMBOLSADO
+  CANCELADO
+}
+
+enum PaymentMethod {
+  PIX
+  CARTAO_CREDITO
+  CARTAO_DEBITO
+  BOLETO
+  TRANSFERENCIA
+  DINHEIRO
+}
+
+enum QuoteStatus {
+  NOVO
+  EM_ANALISE
+  ENVIADO
+  APROVADO
+  RECUSADO
+  EXPIRADO
+}
+
+enum ProjectStatus {
+  BACKLOG
+  EM_ANDAMENTO
+  AGUARDANDO_CLIENTE
+  EM_REVISAO
+  CONCLUIDO
+  CANCELADO
+}
+
+enum ProjectType {
+  AVCB
+  CLCB
+  BRIGADA_INCENDIO
+  ALVARA_FUNCIONAMENTO
+  PROJETO_SPDA
+  PROJETO_HIDRAULICO
+  PROJETO_TECNICO
+  SINALIZACAO
+  RECARGA_EXTINTOR
+  VENDA_EXTINTOR
+  OUTROS
+}
+
+enum DocumentType {
+  AVCB
+  CLCB
+  ALVARA
+  PROJETO_TECNICO
+  LAUDO
+  ART_RRT
+  CERTIFICADO_BRIGADA
+  NOTA_FISCAL
+  CONTRATO
+  OUTROS
+}
+
+enum AppointmentStatus {
+  AGENDADO
+  CONFIRMADO
+  EM_ANDAMENTO
+  CONCLUIDO
+  CANCELADO
+  REMARCADO
+}
+
+enum AppointmentType {
+  VISTORIA
+  INSTALACAO
+  TREINAMENTO
+  REUNIAO
+  ENTREGA
+  OUTROS
+}
+
+enum TransactionType {
+  RECEITA
+  DESPESA
+}
+
+
+model BlogCategory {
+  id        String     @id @default(cuid())
+  name      String
+  slug      String     @unique
+  posts     BlogPost[]
+  createdAt DateTime   @default(now())
+}
+
+model BlogTag {
+  id    String        @id @default(cuid())
+  name  String
+  slug  String        @unique
+  posts BlogPostTag[]
+}
+
+model BlogPost {
+  id          String            @id @default(cuid())
+  title       String
+  slug        String            @unique
+  excerpt     String?
+  content     String            @db.Text
+  coverImage  String?
+  status      BlogStatus        @default(RASCUNHO)
+  publishedAt DateTime?
+  readingTime Int?
+  metaTitle   String?
+  metaDesc    String?
+  categoryId  String?
+  category    BlogCategory?     @relation(fields: [categoryId], references: [id])
+  tags        BlogPostTag[]
+  products    BlogPostProduct[]
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+}
+
+model BlogPostTag {
+  postId String
+  tagId  String
+  post   BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  tag    BlogTag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  @@id([postId, tagId])
+}
+
+model BlogPostProduct {
+  postId    String
+  productId String
+  post      BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  @@id([postId, productId])
+}
+
+enum BlogStatus {
+  RASCUNHO
+  PUBLICADO
+  ARQUIVADO
+}
