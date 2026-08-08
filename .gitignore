@@ -48,3 +48,6 @@ prisma/migrations/
 
 .vercel
 .env*.local
+
+.vercel
+.env*
